@@ -16,8 +16,16 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
-      - name: Build with Maven
-        run: mvn -B package --file JavrockTierBait/pom.xml
+      - name: Build with Maven (Retry on 429)
+        run: |
+          for attempt in 1 2 3 4; do
+            if mvn -B -Dhttp.maxConnections=2 package --file JavrockTierBait/pom.xml; then
+              exit 0
+            fi
+            echo "Build gagal pada percobaan $attempt, menunggu sebelum mencoba ulang..."
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Upload Plugin JAR
         uses: actions/upload-artifact@v4
         with:
