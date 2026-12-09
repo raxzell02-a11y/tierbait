@@ -29,14 +29,12 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
 
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
     private NamespacedKey rodTierKey;
-    private NamespacedKey baitKey;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Plugin jf = Bukkit.getPluginManager().getPlugin("JavrockFish");
         this.rodTierKey = new NamespacedKey(jf != null ? jf : this, "rod_tier");
-        this.baitKey = new NamespacedKey(jf != null ? jf : this, "fish_bait");
 
         Bukkit.getPluginManager().registerEvents(this, this);
         if (getCommand("tierbait") != null) {
@@ -44,7 +42,7 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
             getCommand("tierbait").setTabCompleter(this);
         }
 
-        getLogger().info("JavrockTierBait aktif! Konsumsi umpan per tier berjalan secara terpisah.");
+        getLogger().info("JavrockTierBait aktif! Mendukung deteksi umpan JavrockFish (termasuk small caps).");
     }
 
     public int detectRodTier(ItemStack rod) {
@@ -57,9 +55,13 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
         }
 
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
-        Integer storedTier = pdc.get(rodTierKey, PersistentDataType.INTEGER);
-        if (storedTier != null && storedTier >= 1 && storedTier <= 4) {
-            return storedTier;
+        for (NamespacedKey key : pdc.getKeys()) {
+            if (key.getKey().contains("tier") && pdc.has(key, PersistentDataType.INTEGER)) {
+                Integer val = pdc.get(key, PersistentDataType.INTEGER);
+                if (val != null && val >= 1 && val <= 4) {
+                    return val;
+                }
+            }
         }
 
         String plainName = meta.hasDisplayName()
@@ -72,15 +74,15 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
                 sb.append(PlainTextComponentSerializer.plainText().serialize(line).toLowerCase()).append(" ");
             }
         }
-        String joinedLore = sb.toString();
+        String combined = plainName + " " + sb;
 
-        if (plainName.contains("mythical") || joinedLore.contains("tier 4") || joinedLore.contains("ᴛɪᴇʀ 4")) {
+        if (combined.contains("mythical") || combined.contains("tier 4") || combined.contains("ᴛɪᴇʀ 4")) {
             return 4;
         }
-        if (plainName.contains("berlian") || joinedLore.contains("tier 3") || joinedLore.contains("ᴛɪᴇʀ 3")) {
+        if (combined.contains("berlian") || combined.contains("tier 3") || combined.contains("ᴛɪᴇʀ 3")) {
             return 3;
         }
-        if (plainName.contains("besi") || joinedLore.contains("tier 2") || joinedLore.contains("ᴛɪᴇʀ 2")) {
+        if (combined.contains("besi") || combined.contains("tier 2") || combined.contains("ᴛɪᴇʀ 2")) {
             return 2;
         }
         return 1;
@@ -105,19 +107,48 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
             return false;
         }
         ItemMeta meta = stack.getItemMeta();
-        if (meta != null && meta.getPersistentDataContainer().has(baitKey, PersistentDataType.BYTE)) {
-            return true;
+        if (meta == null) {
+            return false;
         }
-        if (meta != null && meta.hasDisplayName()) {
+
+        // Cek semua PDC key milik JavrockFish yang berkaitan dengan bait/umpan
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        for (NamespacedKey key : pdc.getKeys()) {
+            if (key.getNamespace().equalsIgnoreCase("javrockfish")) {
+                String k = key.getKey().toLowerCase();
+                if (k.contains("bait") || k.contains("umpan")) {
+                    return true;
+                }
+            }
+        }
+
+        // Cek nama item (mendukung huruf normal maupun small caps JavrockFish)
+        if (meta.hasDisplayName()) {
             String plain = PlainTextComponentSerializer.plainText().serialize(meta.displayName()).toLowerCase();
-            return plain.contains("umpan") || plain.contains("bait");
+            if (plain.contains("umpan") || plain.contains("ᴜᴍᴘᴀɴ")
+                    || plain.contains("bait") || plain.contains("ʙᴀɪᴛ")) {
+                return true;
+            }
         }
+
+        // Cek lore item bila ada kata umpan/bait
+        if (meta.lore() != null) {
+            for (Component line : meta.lore()) {
+                String plainLine = PlainTextComponentSerializer.plainText().serialize(line).toLowerCase();
+                if (plainLine.contains("umpan") || plainLine.contains("ᴜᴍᴘᴀɴ")
+                        || plainLine.contains("bait") || plainLine.contains("ʙᴀɪᴛ")) {
+                    return true;
+                }
+            }
+        }
+
         return false;
     }
 
     public int countTotalBait(Player player) {
         int total = 0;
-        for (ItemStack item : player.getInventory().getContents()) {
+        for (int i = 0; i < 36; i++) {
+            ItemStack item = player.getInventory().getItem(i);
             if (isBaitItem(item)) {
                 total += item.getAmount();
             }
@@ -142,25 +173,20 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
         ItemStack offhand = player.getInventory().getItemInOffHand();
         if (isBaitItem(offhand)) {
             int take = Math.min(remaining, offhand.getAmount());
-            offhand.setAmount(offhand.getAmount() - take);
+            int left = offhand.getAmount() - take;
+            player.getInventory().setItemInOffHand(left <= 0 ? null : offhand.asQuantity(left));
             remaining -= take;
         }
 
-        ItemStack[] contents = player.getInventory().getContents();
-        for (int i = 0; i < contents.length && remaining > 0; i++) {
-            ItemStack item = contents[i];
+        for (int i = 0; i < 36 && remaining > 0; i++) {
+            ItemStack item = player.getInventory().getItem(i);
             if (isBaitItem(item)) {
                 int take = Math.min(remaining, item.getAmount());
-                int newAmount = item.getAmount() - take;
-                if (newAmount <= 0) {
-                    contents[i] = null;
-                } else {
-                    item.setAmount(newAmount);
-                }
+                int left = item.getAmount() - take;
+                player.getInventory().setItem(i, left <= 0 ? null : item.asQuantity(left));
                 remaining -= take;
             }
         }
-        player.getInventory().setContents(contents);
         return remaining == 0;
     }
 
@@ -173,7 +199,8 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
         return MINI_MESSAGE.deserialize(prefix + raw);
     }
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    // Jalan pada LOWEST sebelum JavrockFish memproses 1 umpan dasar
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerFishCast(PlayerFishEvent event) {
         if (event.getState() != PlayerFishEvent.State.FISHING) {
             return;
@@ -186,21 +213,25 @@ public final class JavrockTierBait extends JavaPlugin implements Listener, TabCo
                 : player.getInventory().getItemInMainHand();
 
         int tier = detectRodTier(rod);
-        int needed = getBaitCostForRod(rod);
-        if (needed <= 0) {
+        int totalNeeded = getBaitCostForRod(rod);
+        if (totalNeeded <= 1) {
             return;
         }
+
+        // JavrockFish sudah mengurangi 1 umpan dasar saat consume-bait-on-cast: true
+        boolean jfInstalled = Bukkit.getPluginManager().getPlugin("JavrockFish") != null;
+        int extraToConsume = jfInstalled ? (totalNeeded - 1) : totalNeeded;
 
         int current = countTotalBait(player);
-        if (current < needed) {
+        if (current < totalNeeded) {
             event.setCancelled(true);
-            player.sendMessage(formatMessage("not-enough-bait", tier, needed, current));
+            player.sendMessage(formatMessage("not-enough-bait", tier, totalNeeded, current));
             return;
         }
 
-        if (!consumeBait(player, needed)) {
+        if (extraToConsume > 0 && !consumeBait(player, extraToConsume)) {
             event.setCancelled(true);
-            player.sendMessage(formatMessage("consume-failed", tier, needed, current));
+            player.sendMessage(formatMessage("consume-failed", tier, totalNeeded, current));
         }
     }
 
