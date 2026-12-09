@@ -1,0 +1,18 @@
+name: JavrockTierBait
+version: '${project.version}'
+main: id.my.javrock.tierbait.JavrockTierBait
+api-version: '1.21'
+softdepend: [JavrockFish, JavrockAutoFish]
+authors: [Javrock]
+description: Plugin terpisah untuk mengatur jumlah umpan per tier pancingan JavrockFish
+
+commands:
+  tierbait:
+    description: Kelola konfigurasi konsumsi umpan per tier pancingan
+    usage: /<command> reload
+    permission: javrocktierbait.admin
+
+permissions:
+  javrocktierbait.admin:
+    description: Mengizinkan reload konfigurasi JavrockTierBait
+    default: op

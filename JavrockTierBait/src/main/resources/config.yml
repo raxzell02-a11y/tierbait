@@ -1,0 +1,17 @@
+# Konfigurasi JavrockTierBait (Terpisah dari JavrockFish & JavrockAutoFish)
+settings:
+  enabled: true
+  # Jumlah umpan yang dibutuhkan per tier pancingan saat melempar kail
+  bait-cost-by-rod-tier:
+    1: 1
+    2: 2
+    3: 3
+    4: 4
+
+messages:
+  prefix: "<gradient:#0A2472:#00D2FF><bold>ᴊᴀᴠʀᴏᴄᴋꜰɪsʜ</bold></gradient> <dark_gray>»</dark_gray> "
+  not-enough-bait: "<red>Umpan tidak cukup! Pancing Tier %tier% membutuhkan <yellow>%needed%</yellow> umpan (kamu punya <white>%current%</white>).</red>"
+  consume-failed: "<red>Gagal mengurangi umpan untuk Pancing Tier %tier%.</red>"
+  reloaded: "<green>Konfigurasi JavrockTierBait berhasil dimuat ulang.</green>"
+  no-permission: "<red>Kamu tidak memiliki izin untuk perintah ini.</red>"
+  usage: "<yellow>Gunakan: <white>/tierbait reload</white></yellow>"
